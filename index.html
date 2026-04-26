@@ -176,8 +176,9 @@
           <div class="glass-box">
             <h3 class="section-title">AI Portfolio Analysis</h3>
             <p class="muted-text" style="margin-bottom:1rem">Powered by Claude. Requires your API key in Settings.</p>
-            <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem">
+            <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1.25rem;flex-wrap:wrap">
               <button class="btn btn-primary" id="btn-ai" onclick="getAISuggestions()">🤖 Get AI Analysis</button>
+              <button class="btn btn-secondary" onclick="copyPrompt('analysis')">📋 Copy Prompt for ChatGPT</button>
               <div id="ai-spinner" class="spinner hidden"></div>
             </div>
             <div id="ai-response" class="ai-response">Click the button above to get personalized insights from Claude AI.</div>
@@ -204,6 +205,7 @@
           <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
             <span class="last-updated" id="opp-last-scanned"></span>
             <button class="btn btn-primary" id="btn-opp-ai" onclick="getOpportunities()">🤖 Get AI Recommendations</button>
+            <button class="btn btn-secondary" onclick="copyPrompt('opportunities')">📋 Copy Prompt for ChatGPT</button>
             <div id="opp-spinner" class="spinner hidden"></div>
           </div>
         </div>
@@ -250,11 +252,12 @@
             </div>
 
             <div class="settings-field">
-              <label class="field-label">Anthropic (Claude) API Key <span class="muted-text">(AI analysis)</span></label>
+              <label class="field-label">Groq API Key <span class="muted-text">(free AI analysis — no credit card)</span></label>
               <div class="input-row">
-                <input type="password" id="input-claude-key" class="text-input" placeholder="sk-ant-...">
+                <input type="password" id="input-claude-key" class="text-input" placeholder="gsk_...">
                 <button class="btn btn-secondary" onclick="saveApiKey('claude')">Save</button>
               </div>
+              <a href="https://console.groq.com/keys" target="_blank" rel="noopener" class="link">Get a free Groq key →</a>
             </div>
           </div>
 
@@ -325,9 +328,9 @@
                     <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener" class="btn btn-secondary" style="display:inline-block;margin-top:0.5rem;font-size:0.8rem">Get free key →</a>
                   </div>
                   <div class="key-card">
-                    <div class="key-name">🤖 Anthropic (Claude)</div>
-                    <div class="key-desc">For AI analysis & recommendations. Requires an Anthropic account.</div>
-                    <a href="https://console.anthropic.com/" target="_blank" rel="noopener" class="btn btn-secondary" style="display:inline-block;margin-top:0.5rem;font-size:0.8rem">Get free key →</a>
+                    <div class="key-name">🤖 Groq (Free AI)</div>
+                    <div class="key-desc">For AI analysis & recommendations. 100% free, no credit card needed.</div>
+                    <a href="https://console.groq.com/keys" target="_blank" rel="noopener" class="btn btn-secondary" style="display:inline-block;margin-top:0.5rem;font-size:0.8rem">Get free key →</a>
                   </div>
                 </div>
               </div>

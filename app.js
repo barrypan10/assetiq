@@ -9,7 +9,7 @@ let rateLimitHit = false;
 
 function defaultData() {
   return {
-    settings: { alphaVantageKey: '', claudeKey: '', lastFullRefresh: null },
+    settings: { alphaVantageKey: '', groqKey: '', lastFullRefresh: null },
     assets: [],
     priceCache: {}
   };
@@ -62,7 +62,7 @@ function switchTab(name) {
 function loadSettingsIntoForm() {
   const { settings } = loadData();
   if (settings.alphaVantageKey) document.getElementById('input-av-key').value = settings.alphaVantageKey;
-  if (settings.claudeKey) document.getElementById('input-claude-key').value = settings.claudeKey;
+  if (settings.groqKey || settings.claudeKey) document.getElementById('input-claude-key').value = settings.groqKey || settings.claudeKey;
 }
 
 function saveApiKey(type) {
@@ -70,7 +70,7 @@ function saveApiKey(type) {
   if (type === 'alphaVantage') {
     data.settings.alphaVantageKey = document.getElementById('input-av-key').value.trim();
   } else {
-    data.settings.claudeKey = document.getElementById('input-claude-key').value.trim();
+    data.settings.groqKey = document.getElementById('input-claude-key').value.trim();
   }
   saveData(data);
   showToast('API key saved.', 'success');
@@ -582,18 +582,16 @@ function buildPortfolioSnapshot(data) {
   };
 }
 
-async function callClaude(prompt, apiKey) {
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+async function callGroq(prompt, apiKey) {
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true'
+      'Authorization': `Bearer ${apiKey}`
     },
     body: JSON.stringify({
-      model: 'claude-sonnet-4-6',
-      max_tokens: 1024,
+      model: 'llama-3.3-70b-versatile',
+      max_tokens: 1500,
       messages: [{ role: 'user', content: prompt }]
     })
   });
@@ -601,12 +599,126 @@ async function callClaude(prompt, apiKey) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error?.message || `API error ${res.status}`);
   }
-  return (await res.json()).content[0].text;
+  return (await res.json()).choices[0].message.content;
+}
+
+// ── Copy Prompt ───────────────────────────────────────────
+
+function buildDetailedPrompt(includeOpportunities = false) {
+  const data = loadData();
+  const { assets } = data;
+  const totalValue = assets.reduce((s, a) => s + assetValue(a), 0);
+  const targets = data.settings.targets || {};
+
+  const holdingsLines = assets.map(a => {
+    const val = assetValue(a);
+    const pct = totalValue > 0 ? (val / totalValue * 100).toFixed(1) : '0';
+    const gl = gainLossPct(a);
+    const glStr = gl !== null
+      ? `| Gain/Loss: ${fmtPct(gl)} ($${Math.abs((a.lastPrice - a.purchasePrice) * a.quantity).toFixed(2)} ${gl >= 0 ? 'profit' : 'loss'})`
+      : '';
+    const id = a.ticker || a.coinId || '';
+    return `  - ${a.name}${id ? ' (' + id + ')' : ''} [${typeLabel(a.type)}]
+    Qty: ${a.quantity.toLocaleString()} | Price: ${a.lastPrice !== null ? fmt(a.lastPrice) : 'N/A'} | Value: ${fmt(val)} | ${pct}% of portfolio ${glStr}`;
+  }).join('\n');
+
+  const stockPct  = calcTypePct(assets, 'stock', totalValue);
+  const cryptoPct = calcTypePct(assets, 'crypto', totalValue);
+  const cashPct   = calcTypePct(assets, 'cash', totalValue);
+  const rePct     = calcTypePct(assets, 'real_estate', totalValue);
+
+  const targetSection = (targets.stock || targets.crypto || targets.cash || targets.real_estate)
+    ? `\nMY TARGET ALLOCATION VS ACTUAL:
+  - Stocks:      Target ${targets.stock || 0}%  →  Actual ${stockPct}%  (${(parseFloat(stockPct) - (targets.stock || 0)).toFixed(1)}% ${parseFloat(stockPct) >= (targets.stock || 0) ? 'over' : 'under'})
+  - Crypto:      Target ${targets.crypto || 0}%  →  Actual ${cryptoPct}%  (${(parseFloat(cryptoPct) - (targets.crypto || 0)).toFixed(1)}% ${parseFloat(cryptoPct) >= (targets.crypto || 0) ? 'over' : 'under'})
+  - Cash:        Target ${targets.cash || 0}%  →  Actual ${cashPct}%  (${(parseFloat(cashPct) - (targets.cash || 0)).toFixed(1)}% ${parseFloat(cashPct) >= (targets.cash || 0) ? 'over' : 'under'})
+  - Real Estate: Target ${targets.real_estate || 0}%  →  Actual ${rePct}%  (${(parseFloat(rePct) - (targets.real_estate || 0)).toFixed(1)}% ${parseFloat(rePct) >= (targets.real_estate || 0) ? 'over' : 'under'})`
+    : '';
+
+  const concentrated = assets.filter(a => totalValue > 0 && assetValue(a) / totalValue > 0.20)
+    .map(a => `  - ${a.name}: ${(assetValue(a) / totalValue * 100).toFixed(1)}% of portfolio`).join('\n');
+
+  const withGL = assets.map(a => ({ a, gl: gainLossPct(a) })).filter(x => x.gl !== null);
+  const best  = withGL.length ? withGL.reduce((b, c) => c.gl > b.gl ? c : b) : null;
+  const worst = withGL.length ? withGL.reduce((b, c) => c.gl < b.gl ? c : b) : null;
+
+  const marketSection = (marketCache && includeOpportunities)
+    ? `\nLIVE MARKET DATA (as of ${new Date(marketCacheTime).toLocaleTimeString()}):
+Trending Crypto: ${marketCache.trending.map(c => `${c.name} (${c.symbol})${c.change24h !== null ? ' ' + fmtPct(c.change24h) : ''}`).join(', ')}
+Top 24h Gainers: ${marketCache.gainers.map(c => `${c.name} ${fmtPct(c.change24h)}`).join(', ')}
+${marketCache.global ? `Total Crypto Market Cap: $${(marketCache.global.totalMarketCap / 1e12).toFixed(2)}T (${fmtPct(marketCache.global.marketCapChange24h)} 24h), BTC Dominance: ${marketCache.global.btcDominance.toFixed(1)}%` : ''}`
+    : '';
+
+  const ask = includeOpportunities
+    ? `PLEASE PROVIDE:
+1. Quick portfolio health check (2-3 sentences)
+2. Top 3 gaps or weaknesses in my current portfolio
+3. TOP 5 INVESTMENT OPPORTUNITIES right now, ranked by return/risk ratio:
+   For each: Asset name | Type | Why it fits MY portfolio | Return potential | Risk level | Return/Risk score (1-10)
+4. Any assets I should consider reducing or selling
+5. Suggested next move with the highest return/risk ratio`
+    : `PLEASE PROVIDE:
+1. Overall portfolio assessment — health, balance, risk level (score it 1-10)
+2. Top 3 strengths of this portfolio
+3. Top 3 risks or weaknesses
+4. Specific rebalancing suggestions to hit my target allocation
+5. 3 actionable moves I can make this week to improve performance
+6. Any red flags I should be aware of`;
+
+  return `PORTFOLIO ANALYSIS REQUEST — ${new Date().toDateString()}
+${'='.repeat(50)}
+
+CONTEXT: I am a private investor managing my personal portfolio. I want specific, actionable advice to maximize my returns relative to risk.
+
+MY PORTFOLIO SNAPSHOT:
+  Total Value:   ${fmt(totalValue)}
+  Total Assets:  ${assets.length}
+  Last Updated:  ${data.settings.lastFullRefresh ? new Date(data.settings.lastFullRefresh).toLocaleString() : 'Not yet refreshed'}
+
+ALLOCATION BREAKDOWN:
+  Stocks / ETFs: ${stockPct}%  (${ fmt(assets.filter(a=>a.type==='stock').reduce((s,a)=>s+assetValue(a),0)) })
+  Crypto:        ${cryptoPct}%  (${ fmt(assets.filter(a=>a.type==='crypto').reduce((s,a)=>s+assetValue(a),0)) })
+  Cash:          ${cashPct}%  (${ fmt(assets.filter(a=>a.type==='cash').reduce((s,a)=>s+assetValue(a),0)) })
+  Real Estate:   ${rePct}%  (${ fmt(assets.filter(a=>a.type==='real_estate').reduce((s,a)=>s+assetValue(a),0)) })
+${targetSection}
+
+ALL HOLDINGS (detailed):
+${holdingsLines || '  No assets entered yet.'}
+
+PERFORMANCE:
+  Best performer:  ${best  ? best.a.name  + ' at ' + fmtPct(best.gl)  : 'N/A (no purchase prices entered)'}
+  Worst performer: ${worst ? worst.a.name + ' at ' + fmtPct(worst.gl) : 'N/A (no purchase prices entered)'}
+
+CONCENTRATION RISKS (>20% in one asset):
+${concentrated || '  None'}
+${marketSection}
+
+${'='.repeat(50)}
+${ask}
+
+Note: Be specific and actionable. Consider my current allocation gaps, risk exposure, and market conditions.`;
+}
+
+async function copyPrompt(type) {
+  const includeOpportunities = type === 'opportunities';
+  const prompt = buildDetailedPrompt(includeOpportunities);
+  try {
+    await navigator.clipboard.writeText(prompt);
+    showToast('Prompt copied! Paste it into ChatGPT or Claude.ai.', 'success');
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = prompt;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('Prompt copied! Paste it into ChatGPT or Claude.ai.', 'success');
+  }
 }
 
 async function getAISuggestions() {
   const data = loadData();
-  if (!data.settings.claudeKey) {
+  if (!data.settings.groqKey) {
     showToast('Add your Claude API key in Settings first.', 'error');
     return;
   }
@@ -648,7 +760,7 @@ Provide:
 
 Be practical and concise. Do not recommend specific securities to buy or sell.`;
 
-    const text = await callClaude(prompt, data.settings.claudeKey);
+    const text = await callGroq(prompt, data.settings.groqKey);
     responseEl.textContent = text;
   } catch (err) {
     responseEl.textContent = 'Error: ' + err.message;
@@ -984,7 +1096,7 @@ function renderMarketPulse(data) {
 
 async function getOpportunities() {
   const data = loadData();
-  if (!data.settings.claudeKey) {
+  if (!data.settings.groqKey) {
     showToast('Add your Claude API key in Settings first.', 'error');
     return;
   }
@@ -1049,7 +1161,7 @@ For each opportunity provide:
 Consider: momentum, market trends, portfolio gaps, diversification benefits, current market conditions.
 Be specific and actionable. Focus on assets that maximize return relative to risk.`;
 
-    const text = await callClaude(prompt, data.settings.claudeKey);
+    const text = await callGroq(prompt, data.settings.groqKey);
     responseEl.textContent = text;
     document.getElementById('opp-last-scanned').textContent = 'Updated ' + new Date().toLocaleTimeString();
   } catch (err) {
@@ -1071,6 +1183,22 @@ function showToast(message, type = 'info') {
   setTimeout(() => toast.remove(), 4000);
 }
 
+// ── Landing ───────────────────────────────────────────────
+
+function launchApp() {
+  document.getElementById('landing').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  init();
+}
+
+function showLanding() {
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('landing').classList.remove('hidden');
+}
+
 // ── Bootstrap ─────────────────────────────────────────────
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('dashboard-date').textContent =
+    new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+});
