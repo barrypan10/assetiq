@@ -4,107 +4,444 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AssetIQ — Personal Asset Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
-  <nav class="navbar">
-    <div class="nav-brand">AssetIQ</div>
-    <div class="nav-tabs">
-      <button class="tab-btn tab-active" data-tab="dashboard">Dashboard</button>
-      <button class="tab-btn" data-tab="assets">Assets</button>
-      <button class="tab-btn" data-tab="analysis">Analysis</button>
-      <button class="tab-btn" data-tab="opportunities">Opportunities</button>
-      <button class="tab-btn" data-tab="settings">Settings</button>
+  <!-- ── Landing Page ── -->
+  <div id="landing">
+    <div class="landing-bg">
+      <div class="landing-glow landing-glow-1"></div>
+      <div class="landing-glow landing-glow-2"></div>
     </div>
-  </nav>
-
-  <div id="rate-limit-banner" class="banner hidden">
-    ⚠ Alpha Vantage daily limit reached — using cached stock prices.
+    <div class="landing-content">
+      <div class="landing-logo">
+        <span class="landing-logo-icon">◈</span>
+        <span class="landing-logo-text">AssetIQ</span>
+      </div>
+      <h1 class="landing-headline">Your wealth,<br><span class="gradient-text">intelligently managed.</span></h1>
+      <p class="landing-sub">Track every asset, get live prices, and let AI find your best investment opportunities — all in one private dashboard.</p>
+      <button class="btn-launch" onclick="launchApp()">Launch App →</button>
+      <div class="landing-features">
+        <div class="landing-feature">
+          <div class="lf-icon">📈</div>
+          <div class="lf-title">Live Prices</div>
+          <div class="lf-desc">Real-time stock and crypto prices auto-populate your portfolio</div>
+        </div>
+        <div class="landing-feature">
+          <div class="lf-icon">🤖</div>
+          <div class="lf-title">AI Advisor</div>
+          <div class="lf-desc">Claude analyzes your portfolio and surfaces the highest return/risk opportunities</div>
+        </div>
+        <div class="landing-feature">
+          <div class="lf-icon">🔒</div>
+          <div class="lf-title">100% Private</div>
+          <div class="lf-desc">Everything stored locally in your browser — no accounts, no servers</div>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <div id="toast-container"></div>
+  <!-- ── App ── -->
+  <div id="app" class="hidden">
 
-  <main class="content">
+    <nav class="navbar">
+      <div class="nav-brand" onclick="showLanding()" style="cursor:pointer">
+        <span class="nav-logo-icon">◈</span>
+        <span class="nav-logo-text">AssetIQ</span>
+      </div>
+      <div class="nav-tabs">
+        <button class="tab-btn tab-active" data-tab="dashboard">Dashboard</button>
+        <button class="tab-btn" data-tab="assets">Assets</button>
+        <button class="tab-btn" data-tab="analysis">Analysis</button>
+        <button class="tab-btn" data-tab="opportunities">Opportunities</button>
+        <button class="tab-btn" data-tab="settings">Settings</button>
+      <button class="tab-btn" data-tab="help">? Help</button>
+      </div>
+      <div class="nav-right">
+        <span class="nav-dot" id="nav-status" title="Portfolio status"></span>
+      </div>
+    </nav>
 
-    <!-- Dashboard -->
-    <section id="tab-dashboard" class="tab-panel visible">
-      <div class="stat-cards">
-        <div class="stat-card">
-          <div class="stat-label">Total Value</div>
-          <div class="stat-value" id="stat-total-value">$0.00</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Total Assets</div>
-          <div class="stat-value" id="stat-asset-count">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Best Performer</div>
-          <div class="stat-value" id="stat-best">—</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Worst Performer</div>
-          <div class="stat-value" id="stat-worst">—</div>
-        </div>
-      </div>
+    <div id="rate-limit-banner" class="banner hidden">
+      ⚠ Alpha Vantage daily limit reached — using cached stock prices.
+    </div>
 
-      <div class="charts-row">
-        <div class="chart-box">
-          <h3 class="section-title">Allocation by Type</h3>
-          <div class="chart-wrap"><canvas id="chart-allocation"></canvas></div>
-        </div>
-        <div class="chart-box">
-          <h3 class="section-title">Value by Asset</h3>
-          <div class="chart-wrap"><canvas id="chart-performance"></canvas></div>
-        </div>
-      </div>
+    <div id="toast-container"></div>
 
-      <div id="target-allocation-box" class="table-box hidden">
-        <h3 class="section-title">Actual vs Target Allocation</h3>
-        <div id="target-allocation-bars"></div>
-      </div>
+    <main class="content">
 
-      <div class="table-box">
-        <h3 class="section-title">Holdings</h3>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr><th>Name</th><th>Type</th><th>Value</th><th>Gain / Loss</th><th>% of Portfolio</th></tr>
-            </thead>
-            <tbody id="dashboard-tbody"></tbody>
-          </table>
+      <!-- Dashboard -->
+      <section id="tab-dashboard" class="tab-panel visible">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Dashboard</h2>
+            <p class="page-sub" id="dashboard-date"></p>
+          </div>
         </div>
-        <div id="dashboard-empty" class="empty-state hidden">No assets yet — add some in the Assets tab.</div>
-      </div>
-    </section>
 
-    <!-- Assets -->
-    <section id="tab-assets" class="tab-panel">
-      <div class="toolbar">
-        <button class="btn btn-primary" onclick="openModal()">+ Add Asset</button>
-        <button class="btn btn-secondary" id="btn-refresh" onclick="refreshAllPrices()">Refresh Prices</button>
-        <span class="last-updated" id="last-updated"></span>
-      </div>
-      <div class="table-box">
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr><th>Name</th><th>Type</th><th>Ticker / ID</th><th>Qty</th><th>Price</th><th>Value</th><th>Gain / Loss</th><th>Actions</th></tr>
-            </thead>
-            <tbody id="assets-tbody"></tbody>
-          </table>
+        <div class="stat-cards">
+          <div class="stat-card stat-card-accent">
+            <div class="stat-icon">💰</div>
+            <div class="stat-label">Total Portfolio Value</div>
+            <div class="stat-value" id="stat-total-value">$0.00</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">📦</div>
+            <div class="stat-label">Total Assets</div>
+            <div class="stat-value" id="stat-asset-count">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">🚀</div>
+            <div class="stat-label">Best Performer</div>
+            <div class="stat-value positive" id="stat-best">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">📉</div>
+            <div class="stat-label">Worst Performer</div>
+            <div class="stat-value" id="stat-worst">—</div>
+          </div>
         </div>
-        <div id="assets-empty" class="empty-state hidden">No assets yet. Click "+ Add Asset" to get started.</div>
-      </div>
-    </section>
+
+        <div class="charts-row">
+          <div class="chart-box">
+            <h3 class="section-title">Allocation by Type</h3>
+            <div class="chart-wrap"><canvas id="chart-allocation"></canvas></div>
+          </div>
+          <div class="chart-box">
+            <h3 class="section-title">Value by Asset</h3>
+            <div class="chart-wrap"><canvas id="chart-performance"></canvas></div>
+          </div>
+        </div>
+
+        <div id="target-allocation-box" class="glass-box hidden">
+          <h3 class="section-title">Actual vs Target Allocation</h3>
+          <div id="target-allocation-bars"></div>
+        </div>
+
+        <div class="glass-box">
+          <h3 class="section-title">Holdings</h3>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Type</th><th>Value</th><th>Gain / Loss</th><th>% of Portfolio</th></tr>
+              </thead>
+              <tbody id="dashboard-tbody"></tbody>
+            </table>
+          </div>
+          <div id="dashboard-empty" class="empty-state hidden">
+            <div class="empty-icon">📊</div>
+            <div>No assets yet</div>
+            <p>Go to <strong>Assets</strong> tab and click <strong>+ Add Asset</strong> to get started.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Assets -->
+      <section id="tab-assets" class="tab-panel">
+        <div class="page-header">
+          <h2 class="page-title">Assets</h2>
+          <div class="toolbar">
+            <button class="btn btn-primary" onclick="openModal()">+ Add Asset</button>
+            <button class="btn btn-secondary" id="btn-refresh" onclick="refreshAllPrices()">↻ Refresh Prices</button>
+            <span class="last-updated" id="last-updated"></span>
+          </div>
+        </div>
+        <div class="glass-box">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Type</th><th>Ticker / ID</th><th>Qty</th><th>Price</th><th>Value</th><th>Gain / Loss</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="assets-tbody"></tbody>
+            </table>
+          </div>
+          <div id="assets-empty" class="empty-state hidden">
+            <div class="empty-icon">💼</div>
+            <div>No assets yet</div>
+            <p>Click <strong>+ Add Asset</strong> above to add your first holding.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Analysis -->
+      <section id="tab-analysis" class="tab-panel">
+        <div class="page-header">
+          <h2 class="page-title">Analysis</h2>
+        </div>
+        <div class="analysis-grid">
+          <div class="glass-box">
+            <h3 class="section-title">AI Portfolio Analysis</h3>
+            <p class="muted-text" style="margin-bottom:1rem">Powered by Claude. Requires your API key in Settings.</p>
+            <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem">
+              <button class="btn btn-primary" id="btn-ai" onclick="getAISuggestions()">🤖 Get AI Analysis</button>
+              <div id="ai-spinner" class="spinner hidden"></div>
+            </div>
+            <div id="ai-response" class="ai-response">Click the button above to get personalized insights from Claude AI.</div>
+          </div>
+          <div class="glass-box">
+            <h3 class="section-title">Concentration Warnings</h3>
+            <div id="concentration-warnings" class="muted-text">—</div>
+            <h3 class="section-title" style="margin-top:1.5rem">Allocation Breakdown</h3>
+            <table>
+              <thead><tr><th>Type</th><th>Value</th><th>%</th></tr></thead>
+              <tbody id="allocation-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Opportunities -->
+      <section id="tab-opportunities" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Opportunities</h2>
+            <p class="page-sub">Live market data + AI-ranked opportunities by return/risk ratio</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+            <span class="last-updated" id="opp-last-scanned"></span>
+            <button class="btn btn-primary" id="btn-opp-ai" onclick="getOpportunities()">🤖 Get AI Recommendations</button>
+            <div id="opp-spinner" class="spinner hidden"></div>
+          </div>
+        </div>
+
+        <h3 class="section-title">Market Pulse</h3>
+        <div class="market-pulse-grid">
+          <div class="glass-box">
+            <div class="market-card-title">🔥 Trending Crypto</div>
+            <div id="market-trending" class="muted-text">Loading…</div>
+          </div>
+          <div class="glass-box">
+            <div class="market-card-title">📈 Top Gainers (24h)</div>
+            <div id="market-gainers" class="muted-text">Loading…</div>
+          </div>
+          <div class="glass-box">
+            <div class="market-card-title">🌐 Market Overview</div>
+            <div id="market-overview" class="muted-text">Loading…</div>
+          </div>
+        </div>
+
+        <h3 class="section-title" style="margin:1.5rem 0 0.75rem">AI Recommendations — Ranked by Return / Risk</h3>
+        <div class="glass-box">
+          <div id="opp-response" class="ai-response">Click "Get AI Recommendations" to receive opportunities ranked by return-to-risk ratio, tailored to your portfolio.</div>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="page-header">
+          <h2 class="page-title">Settings</h2>
+        </div>
+        <div class="settings-grid">
+          <div class="glass-box">
+            <h3 class="section-title">🔑 API Keys</h3>
+            <p class="muted-text" style="margin-bottom:1.25rem">Stored only in your browser's localStorage — sent only to the respective APIs.</p>
+
+            <div class="settings-field">
+              <label class="field-label">Alpha Vantage API Key <span class="muted-text">(stock prices, 25 req/day free)</span></label>
+              <div class="input-row">
+                <input type="password" id="input-av-key" class="text-input" placeholder="Leave blank for demo mode (IBM only)">
+                <button class="btn btn-secondary" onclick="saveApiKey('alphaVantage')">Save</button>
+              </div>
+              <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener" class="link">Get a free key →</a>
+            </div>
+
+            <div class="settings-field">
+              <label class="field-label">Anthropic (Claude) API Key <span class="muted-text">(AI analysis)</span></label>
+              <div class="input-row">
+                <input type="password" id="input-claude-key" class="text-input" placeholder="sk-ant-...">
+                <button class="btn btn-secondary" onclick="saveApiKey('claude')">Save</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-box">
+            <h3 class="section-title">🎯 Target Allocation</h3>
+            <p class="muted-text" style="margin-bottom:1rem">Set your ideal portfolio mix. Dashboard shows how far off you are.</p>
+            <div class="target-grid">
+              <div class="target-field">
+                <label class="field-label">Stocks %</label>
+                <input type="number" id="target-stock" class="text-input" min="0" max="100" placeholder="0">
+              </div>
+              <div class="target-field">
+                <label class="field-label">Crypto %</label>
+                <input type="number" id="target-crypto" class="text-input" min="0" max="100" placeholder="0">
+              </div>
+              <div class="target-field">
+                <label class="field-label">Cash %</label>
+                <input type="number" id="target-cash" class="text-input" min="0" max="100" placeholder="0">
+              </div>
+              <div class="target-field">
+                <label class="field-label">Real Estate %</label>
+                <input type="number" id="target-real-estate" class="text-input" min="0" max="100" placeholder="0">
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:1rem;margin-top:1rem">
+              <button class="btn btn-secondary" onclick="saveTargets()">Save Targets</button>
+              <span id="target-sum-warning" class="muted-text"></span>
+            </div>
+          </div>
+
+          <div class="glass-box">
+            <h3 class="section-title">💾 Data</h3>
+            <p class="muted-text" style="margin-bottom:1rem">Export a backup or import a previous one.</p>
+            <div class="data-actions">
+              <button class="btn btn-secondary" onclick="exportData()">Export JSON</button>
+              <label class="btn btn-secondary" style="cursor:pointer">
+                Import JSON
+                <input type="file" accept=".json" style="display:none" onchange="importData(this)">
+              </label>
+              <button class="btn btn-danger" onclick="clearAllData()">Clear All Data</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Help -->
+      <section id="tab-help" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Help & Getting Started</h2>
+            <p class="page-sub">New here? Follow these steps to get your portfolio up and running.</p>
+          </div>
+        </div>
+
+        <!-- Quick Start -->
+        <div class="glass-box help-section">
+          <h3 class="help-heading">🚀 Quick Start — 4 Steps</h3>
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-body">
+                <div class="step-title">Get your free API keys</div>
+                <p class="step-desc">The app needs two free keys to work fully. Go to <strong>Settings</strong> to paste them in.</p>
+                <div class="step-keys">
+                  <div class="key-card">
+                    <div class="key-name">📈 Alpha Vantage</div>
+                    <div class="key-desc">For live stock prices. Free, takes 30 seconds to sign up.</div>
+                    <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener" class="btn btn-secondary" style="display:inline-block;margin-top:0.5rem;font-size:0.8rem">Get free key →</a>
+                  </div>
+                  <div class="key-card">
+                    <div class="key-name">🤖 Anthropic (Claude)</div>
+                    <div class="key-desc">For AI analysis & recommendations. Requires an Anthropic account.</div>
+                    <a href="https://console.anthropic.com/" target="_blank" rel="noopener" class="btn btn-secondary" style="display:inline-block;margin-top:0.5rem;font-size:0.8rem">Get free key →</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-body">
+                <div class="step-title">Add your assets</div>
+                <p class="step-desc">Go to the <strong>Assets</strong> tab → click <strong>+ Add Asset</strong>. Add everything you own:</p>
+                <div class="asset-type-grid">
+                  <div class="asset-type-card">
+                    <span class="badge badge-stock">Stock</span>
+                    <p>Type a company name like "Apple" and pick from the dropdown. Enter how many shares you own.</p>
+                  </div>
+                  <div class="asset-type-card">
+                    <span class="badge badge-crypto">Crypto</span>
+                    <p>Use the CoinGecko ID — type "bitcoin" not "BTC". Enter how many coins you hold.</p>
+                  </div>
+                  <div class="asset-type-card">
+                    <span class="badge badge-cash">Cash</span>
+                    <p>Enter your total bank balance in the "Total Balance" field. No API needed.</p>
+                  </div>
+                  <div class="asset-type-card">
+                    <span class="badge badge-real_estate">Real Estate</span>
+                    <p>Enter the number of properties and your estimated value per property.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">3</div>
+              <div class="step-body">
+                <div class="step-title">Refresh prices</div>
+                <p class="step-desc">In the <strong>Assets</strong> tab, click <strong>↻ Refresh Prices</strong>. The app will auto-fetch live prices for all your stocks and crypto. Cash and real estate use the values you entered manually.</p>
+                <div class="help-note">⚠ Alpha Vantage free tier allows 25 stock price requests per day. If you have many stocks, prices are cached for 15 minutes to stay within the limit.</div>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">4</div>
+              <div class="step-body">
+                <div class="step-title">Get AI insights</div>
+                <p class="step-desc">Once your assets are added, go to <strong>Analysis</strong> → <strong>Get AI Analysis</strong> for a full portfolio review. Or go to <strong>Opportunities</strong> → <strong>Get AI Recommendations</strong> for ranked investment ideas based on live market data.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab Guide -->
+        <div class="glass-box help-section">
+          <h3 class="help-heading">📌 What Each Tab Does</h3>
+          <div class="tab-guide">
+            <div class="tab-guide-row">
+              <div class="tab-guide-name">Dashboard</div>
+              <div class="tab-guide-desc">Your portfolio overview. Shows total value, best/worst performers, allocation charts, and all your holdings in one place. Also shows how your actual allocation compares to your targets (if you've set them in Settings).</div>
+            </div>
+            <div class="tab-guide-row">
+              <div class="tab-guide-name">Assets</div>
+              <div class="tab-guide-desc">Add, edit, or delete your holdings. Click <strong>History</strong> next to any stock or crypto to see its 30-day price chart. Click <strong>↻ Refresh Prices</strong> to pull the latest prices from the internet.</div>
+            </div>
+            <div class="tab-guide-row">
+              <div class="tab-guide-name">Analysis</div>
+              <div class="tab-guide-desc">Claude AI reads your entire portfolio and gives you: an overall assessment, your top strengths, your biggest risks, and 3 actionable suggestions. It also flags if any single asset takes up more than 30% of your portfolio.</div>
+            </div>
+            <div class="tab-guide-row">
+              <div class="tab-guide-name">Opportunities</div>
+              <div class="tab-guide-desc">Shows live trending crypto and top market movers. Then Claude looks at your portfolio gaps + today's market data and ranks the top 5 investment opportunities by return-to-risk ratio — so you know where to put your next dollar.</div>
+            </div>
+            <div class="tab-guide-row">
+              <div class="tab-guide-name">Settings</div>
+              <div class="tab-guide-desc">Enter your API keys, set your target allocation (e.g. 60% stocks / 20% crypto / 20% cash), and export or import your data as a backup file.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FAQ -->
+        <div class="glass-box help-section">
+          <h3 class="help-heading">❓ Common Questions</h3>
+          <div class="faq">
+            <div class="faq-item">
+              <div class="faq-q">Is my data safe? Who can see it?</div>
+              <div class="faq-a">Everything is stored only in your browser's local storage — on this computer. Nothing is sent to any server. The only data that leaves your computer are the API requests (price lookups and AI calls), and those don't include your financial totals.</div>
+            </div>
+            <div class="faq-item">
+              <div class="faq-q">Why is my stock price not updating?</div>
+              <div class="faq-a">Two reasons: (1) You've hit Alpha Vantage's 25 request/day limit — wait until tomorrow. (2) You haven't added an Alpha Vantage key in Settings — without a key, only the IBM ticker works in demo mode.</div>
+            </div>
+            <div class="faq-item">
+              <div class="faq-q">My crypto coin isn't found — what do I type?</div>
+              <div class="faq-a">CoinGecko uses full slugs, not ticker symbols. Type "bitcoin" not "BTC", "ethereum" not "ETH", "solana" not "SOL". <a href="https://www.coingecko.com/en/coins/all" target="_blank" rel="noopener" class="link">Look up the exact ID here →</a></div>
+            </div>
+            <div class="faq-item">
+              <div class="faq-q">How do I access this from another computer?</div>
+              <div class="faq-a">Go to Settings → Export JSON. This downloads a backup file. On your other computer, open the app → Settings → Import JSON, and upload that file. Your full portfolio will be restored.</div>
+            </div>
+            <div class="faq-item">
+              <div class="faq-q">The AI says something wrong — can I trust it?</div>
+              <div class="faq-a">AI analysis is for informational purposes only, not financial advice. Use it as a starting point for your own research. Always verify before making investment decisions.</div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
 
     <!-- Price History Modal -->
     <div id="history-overlay" class="modal-overlay hidden" onclick="handleHistoryOverlayClick(event)">
       <div class="modal" style="max-width:680px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
           <h3 class="modal-title" id="history-title" style="margin-bottom:0">Price History</h3>
-          <button class="btn btn-secondary" onclick="closeHistoryModal()">Close</button>
+          <button class="btn btn-secondary" onclick="closeHistoryModal()">✕ Close</button>
         </div>
         <div id="history-spinner" class="spinner hidden" style="margin-bottom:1rem"></div>
         <div style="position:relative;height:280px"><canvas id="chart-history"></canvas></div>
@@ -112,192 +449,72 @@
       </div>
     </div>
 
-    <!-- Analysis -->
-    <section id="tab-analysis" class="tab-panel">
-      <div class="analysis-grid">
-        <div class="analysis-panel">
-          <h3 class="section-title">AI Portfolio Analysis</h3>
-          <p class="muted-text" style="margin-bottom:1rem">Powered by Claude. Requires your API key in Settings.</p>
-          <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem">
-            <button class="btn btn-primary" id="btn-ai" onclick="getAISuggestions()">Get AI Analysis</button>
-            <div id="ai-spinner" class="spinner hidden"></div>
+    <!-- Add / Edit Asset Modal -->
+    <div id="modal-overlay" class="modal-overlay hidden" onclick="handleOverlayClick(event)">
+      <div class="modal">
+        <h3 id="modal-title" class="modal-title">Add Asset</h3>
+        <form id="asset-form" onsubmit="saveAsset(event)">
+          <input type="hidden" id="form-id">
+
+          <div class="form-field">
+            <label class="field-label">Name</label>
+            <input type="text" id="form-name" class="text-input" required placeholder="e.g. Apple Inc, Bitcoin, Chase Savings">
           </div>
-          <div id="ai-response" class="ai-response">Click the button above to get personalized insights from Claude AI.</div>
-        </div>
-        <div class="analysis-panel">
-          <h3 class="section-title">Concentration Warnings</h3>
-          <div id="concentration-warnings" class="muted-text">—</div>
-          <h3 class="section-title" style="margin-top:1.5rem">Allocation Breakdown</h3>
-          <table>
-            <thead><tr><th>Type</th><th>Value</th><th>%</th></tr></thead>
-            <tbody id="allocation-tbody"></tbody>
-          </table>
-        </div>
+
+          <div class="form-field">
+            <label class="field-label">Type</label>
+            <select id="form-type" class="text-input" onchange="onTypeChange()" required>
+              <option value="stock">Stock / ETF</option>
+              <option value="crypto">Crypto</option>
+              <option value="cash">Cash / Savings</option>
+              <option value="real_estate">Real Estate / Other</option>
+            </select>
+          </div>
+
+          <div class="form-field" id="field-ticker">
+            <label class="field-label">Ticker Symbol</label>
+            <div class="autocomplete-wrap">
+              <input type="text" id="form-ticker" class="text-input" placeholder="Type company name or ticker…" oninput="searchTicker(this.value)" autocomplete="off">
+              <div id="ticker-dropdown" class="ticker-dropdown hidden"></div>
+            </div>
+          </div>
+
+          <div class="form-field hidden" id="field-coin">
+            <label class="field-label">CoinGecko Coin ID</label>
+            <input type="text" id="form-coin-id" class="text-input" placeholder="e.g. bitcoin, ethereum, solana">
+            <small class="field-hint"><a href="https://www.coingecko.com/en/coins/all" target="_blank" rel="noopener" class="link">Look up coin IDs →</a></small>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label" id="label-quantity">Number of Shares</label>
+            <input type="number" id="form-quantity" class="text-input" required step="any" min="0" placeholder="0">
+          </div>
+
+          <div class="form-field hidden" id="field-manual-price">
+            <label class="field-label">Value per Unit ($)</label>
+            <input type="number" id="form-manual-price" class="text-input" step="any" min="0" placeholder="0.00">
+            <small class="field-hint">Estimated value per property/unit</small>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label">Purchase Price per Unit <span class="muted-text">(optional — for gain/loss)</span></label>
+            <input type="number" id="form-purchase-price" class="text-input" step="any" min="0" placeholder="0.00">
+          </div>
+
+          <div class="form-field">
+            <label class="field-label">Notes <span class="muted-text">(optional)</span></label>
+            <textarea id="form-notes" class="text-input" rows="2" placeholder="Any notes..."></textarea>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Asset</button>
+          </div>
+        </form>
       </div>
-    </section>
-
-    <!-- Opportunities -->
-    <section id="tab-opportunities" class="tab-panel">
-      <div class="opp-header">
-        <div>
-          <h2 class="opp-title">Investment Opportunities</h2>
-          <p class="muted-text">Live market data + AI-ranked opportunities by return/risk ratio</p>
-        </div>
-        <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
-          <span class="last-updated" id="opp-last-scanned"></span>
-          <button class="btn btn-primary" id="btn-opp-ai" onclick="getOpportunities()">Get AI Recommendations</button>
-          <div id="opp-spinner" class="spinner hidden"></div>
-        </div>
-      </div>
-
-      <!-- Market Pulse -->
-      <h3 class="section-title" style="margin-bottom:0.75rem">Market Pulse</h3>
-      <div class="market-pulse-grid" id="market-pulse-grid">
-        <div class="market-card">
-          <div class="market-card-title">Trending Crypto</div>
-          <div id="market-trending" class="muted-text">Loading…</div>
-        </div>
-        <div class="market-card">
-          <div class="market-card-title">Top Gainers (24h)</div>
-          <div id="market-gainers" class="muted-text">Loading…</div>
-        </div>
-        <div class="market-card">
-          <div class="market-card-title">Market Overview</div>
-          <div id="market-overview" class="muted-text">Loading…</div>
-        </div>
-      </div>
-
-      <!-- AI Recommendations -->
-      <h3 class="section-title" style="margin:1.5rem 0 0.75rem">AI Recommendations — Ranked by Return / Risk</h3>
-      <div id="opp-response" class="ai-response">Click "Get AI Recommendations" to receive opportunities ranked by return-to-risk ratio, tailored to your portfolio.</div>
-    </section>
-
-    <!-- Settings -->
-    <section id="tab-settings" class="tab-panel">
-      <div class="settings-wrap">
-        <h3 class="section-title">API Keys</h3>
-        <p class="muted-text">Stored only in your browser's localStorage — sent only to the respective APIs.</p>
-
-        <div class="settings-field">
-          <label class="field-label">Alpha Vantage API Key <span class="muted-text">(stock prices, 25 req/day free)</span></label>
-          <div class="input-row">
-            <input type="password" id="input-av-key" class="text-input" placeholder="Leave blank for demo mode (IBM ticker only)">
-            <button class="btn btn-secondary" onclick="saveApiKey('alphaVantage')">Save</button>
-          </div>
-          <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener" class="link">Get a free key →</a>
-        </div>
-
-        <div class="settings-field">
-          <label class="field-label">Anthropic (Claude) API Key <span class="muted-text">(AI analysis)</span></label>
-          <div class="input-row">
-            <input type="password" id="input-claude-key" class="text-input" placeholder="sk-ant-...">
-            <button class="btn btn-secondary" onclick="saveApiKey('claude')">Save</button>
-          </div>
-        </div>
-
-        <h3 class="section-title" style="margin-top:2rem">Target Allocation</h3>
-        <p class="muted-text">Set your ideal portfolio mix. The dashboard will show how far off you are.</p>
-        <div class="target-grid">
-          <div class="target-field">
-            <label class="field-label">Stocks / ETFs %</label>
-            <input type="number" id="target-stock" class="text-input" min="0" max="100" placeholder="0">
-          </div>
-          <div class="target-field">
-            <label class="field-label">Crypto %</label>
-            <input type="number" id="target-crypto" class="text-input" min="0" max="100" placeholder="0">
-          </div>
-          <div class="target-field">
-            <label class="field-label">Cash %</label>
-            <input type="number" id="target-cash" class="text-input" min="0" max="100" placeholder="0">
-          </div>
-          <div class="target-field">
-            <label class="field-label">Real Estate %</label>
-            <input type="number" id="target-real-estate" class="text-input" min="0" max="100" placeholder="0">
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:1rem;margin-top:0.75rem">
-          <button class="btn btn-secondary" onclick="saveTargets()">Save Targets</button>
-          <span id="target-sum-warning" class="muted-text"></span>
-        </div>
-
-        <h3 class="section-title" style="margin-top:2rem">Data</h3>
-        <div class="data-actions">
-          <button class="btn btn-secondary" onclick="exportData()">Export JSON</button>
-          <label class="btn btn-secondary" style="cursor:pointer">
-            Import JSON
-            <input type="file" accept=".json" style="display:none" onchange="importData(this)">
-          </label>
-          <button class="btn btn-danger" onclick="clearAllData()">Clear All Data</button>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Modal: Add / Edit Asset -->
-  <div id="modal-overlay" class="modal-overlay hidden" onclick="handleOverlayClick(event)">
-    <div class="modal">
-      <h3 id="modal-title" class="modal-title">Add Asset</h3>
-      <form id="asset-form" onsubmit="saveAsset(event)">
-        <input type="hidden" id="form-id">
-
-        <div class="form-field">
-          <label class="field-label">Name</label>
-          <input type="text" id="form-name" class="text-input" required placeholder="e.g. Apple Inc, Bitcoin, Chase Savings">
-        </div>
-
-        <div class="form-field">
-          <label class="field-label">Type</label>
-          <select id="form-type" class="text-input" onchange="onTypeChange()" required>
-            <option value="stock">Stock / ETF</option>
-            <option value="crypto">Crypto</option>
-            <option value="cash">Cash / Savings</option>
-            <option value="real_estate">Real Estate / Other</option>
-          </select>
-        </div>
-
-        <div class="form-field" id="field-ticker">
-          <label class="field-label">Ticker Symbol</label>
-          <div class="autocomplete-wrap">
-            <input type="text" id="form-ticker" class="text-input" placeholder="Type company name or ticker…" oninput="searchTicker(this.value)" autocomplete="off">
-            <div id="ticker-dropdown" class="ticker-dropdown hidden"></div>
-          </div>
-        </div>
-
-        <div class="form-field hidden" id="field-coin">
-          <label class="field-label">CoinGecko Coin ID</label>
-          <input type="text" id="form-coin-id" class="text-input" placeholder="e.g. bitcoin, ethereum, solana">
-          <small class="field-hint"><a href="https://www.coingecko.com/en/coins/all" target="_blank" rel="noopener" class="link">Look up coin IDs →</a></small>
-        </div>
-
-        <div class="form-field">
-          <label class="field-label" id="label-quantity">Number of Shares</label>
-          <input type="number" id="form-quantity" class="text-input" required step="any" min="0" placeholder="0">
-        </div>
-
-        <div class="form-field hidden" id="field-manual-price">
-          <label class="field-label">Value per Unit ($)</label>
-          <input type="number" id="form-manual-price" class="text-input" step="any" min="0" placeholder="0.00">
-          <small class="field-hint">For real estate: estimated value per property/unit</small>
-        </div>
-
-        <div class="form-field">
-          <label class="field-label">Purchase Price per Unit <span class="muted-text">(optional — for gain/loss tracking)</span></label>
-          <input type="number" id="form-purchase-price" class="text-input" step="any" min="0" placeholder="0.00">
-        </div>
-
-        <div class="form-field">
-          <label class="field-label">Notes <span class="muted-text">(optional)</span></label>
-          <textarea id="form-notes" class="text-input" rows="2" placeholder="Any notes..."></textarea>
-        </div>
-
-        <div class="modal-actions">
-          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save</button>
-        </div>
-      </form>
     </div>
-  </div>
+
+  </div><!-- end #app -->
 
   <script src="app.js"></script>
 </body>
