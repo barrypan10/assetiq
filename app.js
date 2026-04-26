@@ -35,6 +35,7 @@ function init() {
   });
 
   loadSettingsIntoForm();
+  loadTargetsIntoForm();
   renderAll();
 
   const data = loadData();
@@ -364,8 +365,8 @@ function escHtml(str) {
 function renderAll() {
   renderAssetsTable();
   renderDashboard();
+  renderTargetAllocation();
   renderLastUpdated();
-  // Analysis is re-rendered on tab switch to keep it cheap
 }
 
 function renderLastUpdated() {
@@ -404,6 +405,7 @@ function renderAssetsTable() {
       <td>${escHtml(fmt(val))}</td>
       <td>${glHtml}</td>
       <td style="white-space:nowrap">
+        <button class="btn-icon" onclick="openHistoryModal('${asset.id}')">History</button>
         <button class="btn-icon" onclick="openModal('${asset.id}')">Edit</button>
         <button class="btn-icon btn-icon-danger" onclick="deleteAsset('${asset.id}')">Delete</button>
       </td>`;
@@ -655,6 +657,206 @@ Be practical and concise. Do not recommend specific securities to buy or sell.`;
     btn.disabled = false;
     spinner.classList.add('hidden');
   }
+}
+
+// ── Stock Autocomplete ────────────────────────────────────
+
+let searchTimeout = null;
+
+function searchTicker(query) {
+  clearTimeout(searchTimeout);
+  const dropdown = document.getElementById('ticker-dropdown');
+  if (!query || query.length < 2) { dropdown.classList.add('hidden'); return; }
+  searchTimeout = setTimeout(async () => {
+    const { settings } = loadData();
+    const key = settings.alphaVantageKey || 'demo';
+    try {
+      const res = await fetch(
+        `https://www.alphavantage.co/query?function=SYMBOL_SEARCH&keywords=${encodeURIComponent(query)}&apikey=${encodeURIComponent(key)}`
+      );
+      const json = await res.json();
+      const matches = (json.bestMatches || []).slice(0, 6);
+      if (!matches.length) { dropdown.classList.add('hidden'); return; }
+      dropdown.innerHTML = matches.map(m => `
+        <div class="ticker-item" onclick="selectTicker('${escHtml(m['1. symbol'])}','${escHtml(m['2. name'])}')">
+          <span class="ticker-symbol">${escHtml(m['1. symbol'])}</span>
+          <span class="ticker-name">${escHtml(m['2. name'])}</span>
+        </div>`).join('');
+      dropdown.classList.remove('hidden');
+    } catch { dropdown.classList.add('hidden'); }
+  }, 350);
+}
+
+function selectTicker(symbol, name) {
+  document.getElementById('form-ticker').value = symbol;
+  if (!document.getElementById('form-name').value) {
+    document.getElementById('form-name').value = name;
+  }
+  document.getElementById('ticker-dropdown').classList.add('hidden');
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.autocomplete-wrap')) {
+    document.getElementById('ticker-dropdown')?.classList.add('hidden');
+  }
+});
+
+// ── Price History ─────────────────────────────────────────
+
+let historyChart = null;
+
+async function openHistoryModal(id) {
+  const asset = loadData().assets.find(a => a.id === id);
+  if (!asset) return;
+  if (asset.type === 'cash' || asset.type === 'real_estate') {
+    showToast('No price history available for cash or real estate.', 'info'); return;
+  }
+
+  document.getElementById('history-title').textContent = asset.name + ' — 30 Day History';
+  document.getElementById('history-overlay').classList.remove('hidden');
+  document.getElementById('history-spinner').classList.remove('hidden');
+  if (historyChart) { historyChart.destroy(); historyChart = null; }
+
+  try {
+    let labels = [], prices = [];
+    if (asset.type === 'crypto' && asset.coinId) {
+      const res = await fetch(
+        `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(asset.coinId)}/market_chart?vs_currency=usd&days=30`
+      );
+      const json = await res.json();
+      const raw = json.prices || [];
+      labels = raw.map(p => new Date(p[0]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+      prices = raw.map(p => p[1]);
+    } else if (asset.type === 'stock' && asset.ticker) {
+      const { settings } = loadData();
+      const key = settings.alphaVantageKey || 'demo';
+      const res = await fetch(
+        `https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(asset.ticker)}&apikey=${encodeURIComponent(key)}&outputsize=compact`
+      );
+      const json = await res.json();
+      if (json['Note']) { showToast('Alpha Vantage rate limit hit.', 'error'); closeHistoryModal(); return; }
+      const series = json['Time Series (Daily)'] || {};
+      const days = Object.entries(series).slice(0, 30).reverse();
+      labels = days.map(([d]) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+      prices = days.map(([, v]) => parseFloat(v['4. close']));
+    }
+
+    document.getElementById('history-spinner').classList.add('hidden');
+    const trend = prices.length > 1 && prices[prices.length - 1] >= prices[0];
+    const color = trend ? '#10b981' : '#ef4444';
+    historyChart = new Chart(
+      document.getElementById('chart-history').getContext('2d'),
+      {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            data: prices,
+            borderColor: color,
+            backgroundColor: color + '18',
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#94a3b8', maxTicksLimit: 8 }, grid: { color: '#1e2130' } },
+            y: { ticks: { color: '#94a3b8', callback: v => '$' + v.toLocaleString() }, grid: { color: '#1e2130' } }
+          }
+        }
+      }
+    );
+  } catch {
+    document.getElementById('history-spinner').classList.add('hidden');
+    showToast('Failed to load price history.', 'error');
+  }
+}
+
+function closeHistoryModal() {
+  document.getElementById('history-overlay').classList.add('hidden');
+}
+
+function handleHistoryOverlayClick(e) {
+  if (e.target === document.getElementById('history-overlay')) closeHistoryModal();
+}
+
+// ── Target Allocation ─────────────────────────────────────
+
+function loadTargetsIntoForm() {
+  const { settings } = loadData();
+  const t = settings.targets || {};
+  document.getElementById('target-stock').value = t.stock ?? '';
+  document.getElementById('target-crypto').value = t.crypto ?? '';
+  document.getElementById('target-cash').value = t.cash ?? '';
+  document.getElementById('target-real-estate').value = t.real_estate ?? '';
+}
+
+function saveTargets() {
+  const stock = parseFloat(document.getElementById('target-stock').value) || 0;
+  const crypto = parseFloat(document.getElementById('target-crypto').value) || 0;
+  const cash = parseFloat(document.getElementById('target-cash').value) || 0;
+  const real_estate = parseFloat(document.getElementById('target-real-estate').value) || 0;
+  const sum = stock + crypto + cash + real_estate;
+  const warn = document.getElementById('target-sum-warning');
+  if (sum !== 100) {
+    warn.textContent = `⚠ Targets add up to ${sum}%, not 100%`;
+    warn.style.color = '#f59e0b';
+  } else {
+    warn.textContent = '✓ Targets saved';
+    warn.style.color = '#10b981';
+  }
+  const data = loadData();
+  data.settings.targets = { stock, crypto, cash, real_estate };
+  saveData(data);
+  renderTargetAllocation();
+}
+
+function renderTargetAllocation() {
+  const data = loadData();
+  const targets = data.settings.targets;
+  const box = document.getElementById('target-allocation-box');
+  if (!targets || (!targets.stock && !targets.crypto && !targets.cash && !targets.real_estate)) {
+    box.classList.add('hidden'); return;
+  }
+  box.classList.remove('hidden');
+
+  const { assets } = data;
+  const totalValue = assets.reduce((s, a) => s + assetValue(a), 0);
+  const types = [
+    { key: 'stock', label: 'Stocks' },
+    { key: 'crypto', label: 'Crypto' },
+    { key: 'cash', label: 'Cash' },
+    { key: 'real_estate', label: 'Real Estate' }
+  ];
+
+  const container = document.getElementById('target-allocation-bars');
+  container.innerHTML = types.map(({ key, label }) => {
+    const actual = totalValue > 0
+      ? parseFloat(calcTypePct(assets, key, totalValue))
+      : 0;
+    const target = targets[key] || 0;
+    const diff = actual - target;
+    const diffText = diff === 0 ? 'On target' : (diff > 0 ? `+${diff.toFixed(1)}% over` : `${diff.toFixed(1)}% under`);
+    const diffColor = diff === 0 ? '#10b981' : Math.abs(diff) > 10 ? '#ef4444' : '#f59e0b';
+    return `
+      <div class="target-bar-row">
+        <div class="target-bar-label">
+          <span>${label}</span>
+          <span style="color:${diffColor};font-size:0.8rem">${diffText}</span>
+        </div>
+        <div class="target-bar-track">
+          <div class="target-bar-actual" style="width:${Math.min(actual, 100)}%" title="Actual: ${actual.toFixed(1)}%"></div>
+          <div class="target-bar-marker" style="left:${Math.min(target, 100)}%" title="Target: ${target}%"></div>
+        </div>
+        <div class="target-bar-nums">
+          <span class="muted-text">${actual.toFixed(1)}% actual</span>
+          <span class="muted-text">${target}% target</span>
+        </div>
+      </div>`;
+  }).join('');
 }
 
 // ── Market Data ───────────────────────────────────────────
